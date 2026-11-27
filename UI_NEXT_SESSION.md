@@ -1,5 +1,14 @@
 # UI next session checkpoint
 
+## H2-R corregido — 2026-11-27
+
+- Worktree autorizado: `G:\Hermes\Memoria\Rabanito-SecondBrain-Integration`, rama `integration/rabanito-3.0`; antes de esta fase estaba limpio en `ae4e8ffb698b97b5bcf72f58bcd0e4ee69c0e08f`.
+- Las funciones de estado/mensaje en `web/knowledge.js` y el dashboard heredado de `web/index.html` ahora aceptan el escenario real `status=ok`, `retirement_guard.status=approved`, `approval_applied=true`, `withheld=0`, `changed_source_identities=1`. La ejecución puede estar completa; el aviso de identidad sigue visible.
+- Una revisión pendiente, digest rechazado, aprobación no aplicada, cobertura parcial, fuente inaccesible, alcance incompleto o documentos conservados de una fuente no configurada siguen impidiendo afirmar sincronización completa. La aprobación aplicada no limpia esas advertencias independientes.
+- El fixture compartido de contrato está en `tests/fixtures/scan-approved-identity-change.json`. El test Python genera el caso de identidad reemplazada mediante el indexador real en un sandbox temporal y confirma que `project_scan_summary()` tiene la misma forma pública; los dos tests JS consumen ese mismo fixture.
+- Validación: JS completa **99/99**; suites Python de contrato/guard **35/35**; `node --check`, `compileall` y `git diff --check` aprobados. No se hizo QA visual en navegador porque esta fase requería regresión funcional; Orbit, Hex, Tree, Galaxy e Inspector quedan cubiertos por los tests JS. No se indexaron fuentes reales ni se abrió/modificó la DB operativa o su respaldo.
+- Próximo paso: dejar la rama lista para incorporar el parche N1 cuando Sol publique su cambio. No integrar `main` hasta entonces. No hay dependencia backend adicional para H2-R; no habilitar aprobaciones desde el navegador.
+
 ## Checkpoint final H1–H6 (2026-10-22)
 
 - Rama y worktree: `integration/rabanito-3.0`, `G:\Hermes\Memoria\Rabanito-SecondBrain-Integration`. Inicio verificado en `4f71ee3e5da98b3e28f3ace33a2aea710931b50f`; después de `git fetch origin`, `origin/main` estaba en `0f5c12185fd4b4de07fe16ed3d008edce428f58e`, `origin/Frontend-Design` en `39b572f28dc6f60915d44bc8b6ad790f78d1c386`. Frontend-Design tenía ediciones locales de tres documentos y no fue modificado.

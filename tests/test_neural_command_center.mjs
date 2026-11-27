@@ -12,6 +12,7 @@ const safeReference = value => { try { const url = new URL(value); return ['http
 `;
 const ui = await import(`data:text/javascript;base64,${Buffer.from(stubs + source + '\nexport {normalizeCommandGraph, orbitCoordinates, orbitLayoutKey, hitTestOrbitNode, safeRelativePath, safeGraphCitation, mergeBoundedTypedGraph, typedPageContinuation, typedPageLimit, typedPageStopReason, canRequestTypedPage, TYPED_GRAPH_MAX_NODES, TYPED_GRAPH_MAX_EDGES, openAuthorizedSource, groupCommandNodes, explicitAdjacency, detectGraphCommunities, parseSafeMarkdown, validateMarkdownResponse, entityKindLabel, indexScanState, indexScanMessage, lastCompleteIndexMessage};').toString('base64')}`);
 const html = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const h2rFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/scan-approved-identity-change.json', import.meta.url), 'utf8'));
 
 test('normalization keeps only real graph endpoints and preserves suggested relation state', () => {
   const graph = ui.normalizeCommandGraph({nodes: [
@@ -70,6 +71,76 @@ test('index outcome requires verified source coverage and a clear retirement gua
   assert.match(ui.indexScanState(legacyOk).label, /faltan diagnósticos/);
   assert.equal(ui.lastCompleteIndexMessage({scan_id: 7, started_at: 'start', finished_at: 'finish'}), 'Última indexación completa confirmada: finish · ejecución #7.');
   assert.match(ui.lastCompleteIndexMessage(null), /Sin registro/);
+});
+
+test('H2-R accepts the backend-approved identity-change response and keeps independent warnings visible', () => {
+  const approved = h2rFixture.scan;
+  const state = ui.indexScanState(approved);
+  assert.equal(state.complete, true, 'status ok + applied approval + complete coverage is successful');
+  assert.equal(state.reviewRequired, false, 'an applied approval is no longer pending review');
+  assert.equal(state.approvedAndApplied, true);
+  const message = ui.indexScanMessage(approved);
+  assert.match(message, /^Sincronización completa confirmada\./);
+  assert.match(message, /retiro aprobado y aplicado/);
+  assert.match(message, /1 identidad de fuente cambió/, 'the source identity warning remains visible');
+  assert.doesNotMatch(message, /revisión manual requerida/);
+  assert.match(ui.lastCompleteIndexMessage(h2rFixture.last_complete_scan), /ejecución #23/);
+
+  const pending = structuredClone(approved);
+  pending.status = 'partial'; pending.errors = 1;
+  pending.retirement_guard.status = 'review_required';
+  pending.retirement_guard.approval_applied = false;
+  pending.retirement_guard.proposed = 1; pending.retirement_guard.withheld = 1;
+  assert.equal(ui.indexScanState(pending).complete, false);
+  assert.match(ui.indexScanMessage(pending), /bloqueados y pendientes de revisión humana/);
+
+  const rejectedDigest = structuredClone(pending);
+  rejectedDigest.retirement_guard.status = 'approval_rejected';
+  assert.equal(ui.indexScanState(rejectedDigest).complete, false);
+  assert.match(ui.indexScanMessage(rejectedDigest), /aprobación fue rechazada/);
+  assert.match(ui.indexScanMessage(rejectedDigest), /los retiros no se aplicaron/);
+
+  const inaccessible = structuredClone(approved);
+  inaccessible.status = 'partial'; inaccessible.errors = 1;
+  inaccessible.scan_coverage.completed_sources = 2;
+  inaccessible.scan_coverage.failed_sources = 1;
+  inaccessible.scan_coverage.incomplete_sources = 1;
+  inaccessible.scan_coverage.complete = false;
+  inaccessible.retirement_guard.status = 'not_required';
+  inaccessible.retirement_guard.approval_applied = false;
+  inaccessible.retirement_guard.changed_source_identities = 0;
+  inaccessible.retirement_guard.scope_incomplete = true;
+  inaccessible.source_summary.obsidian.errors = 1;
+  assert.equal(ui.indexScanState(inaccessible).complete, false);
+  assert.match(ui.indexScanMessage(inaccessible), /1 fuente fallida/);
+  assert.match(ui.indexScanMessage(inaccessible), /1 fuente sin cobertura completa/);
+
+  const mixedSources = structuredClone(approved);
+  mixedSources.status = 'partial'; mixedSources.errors = 1;
+  mixedSources.scan_coverage.completed_sources = 2;
+  mixedSources.scan_coverage.failed_sources = 1;
+  mixedSources.scan_coverage.incomplete_sources = 1;
+  mixedSources.scan_coverage.complete = false;
+  mixedSources.retirement_guard.scope_incomplete = true;
+  mixedSources.source_summary.obsidian.errors = 1;
+  mixedSources.source_summary.projects.errors = 0;
+  mixedSources.source_summary.internal.errors = 0;
+  assert.equal(ui.indexScanState(mixedSources).complete, false, 'an applied withdrawal cannot override unrelated source failures');
+  assert.match(ui.indexScanMessage(mixedSources), /1 fuente fallida/);
+  assert.match(ui.indexScanMessage(mixedSources), /1 fuente sin cobertura completa/);
+  assert.match(ui.indexScanMessage(mixedSources), /1 identidad de fuente cambió/);
+
+  const heldMassRetirement = structuredClone(pending);
+  heldMassRetirement.retirement_guard.proposed = 338;
+  heldMassRetirement.retirement_guard.withheld = 338;
+  assert.match(ui.indexScanState(heldMassRetirement).label, /retiros bloqueados/);
+  assert.match(ui.indexScanMessage(heldMassRetirement), /338 retiros retenidos/);
+
+  const approvedButNotApplied = structuredClone(approved);
+  approvedButNotApplied.retirement_guard.approval_applied = false;
+  assert.equal(ui.indexScanState(approvedButNotApplied).complete, false);
+  assert.equal(ui.indexScanState(approvedButNotApplied).reviewRequired, true);
+  assert.match(ui.indexScanMessage(approvedButNotApplied), /aplicación no confirmada/);
 });
 
 test('typed Knowledge Graph retains stable entity IDs, provenance, citation safety and relation classes', () => {

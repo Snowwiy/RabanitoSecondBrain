@@ -1,5 +1,15 @@
 # UI test results
 
+## Corrección H2-R — 2026-11-27
+
+- Se corrigieron las dos presentaciones de indexación. `changed_source_identities > 0` sigue visible como advertencia, pero deja de marcar como pendiente un retiro cuyo guard informa `approved`, `approval_applied=true` y `withheld=0`. La ejecución solo se confirma completa si también pasan cobertura, errores, alcance y fuentes configuradas.
+- Los estados `review_required`, `approval_rejected`, retiros retenidos y aprobación informada pero no aplicada permanecen bloqueados/no confirmados. La aprobación aplicada no borra avisos de fuente inaccesible, alcance incompleto o documentos de orígenes no configurados.
+- `tests/fixtures/scan-approved-identity-change.json` contiene la forma pública completa usada por ambas presentaciones. `test_scan_retirement` genera ese resultado con el indexador real sobre fuentes/SQLite temporales y verifica que `project_scan_summary()` conserva todos los campos del contrato y no expone el digest.
+- JavaScript completo: **99 aprobadas, 0 fallidas, 0 omitidas**. Incluye ambas funciones de presentación, aprobación aplicada con identidad cambiada, aprobación pendiente/rechazada, fuente inaccesible, fuentes mixtas, 338 retiros retenidos, HTTP 200 parcial y última ejecución completa confirmada.
+- Python relacionado: `python -B -m unittest tests.test_scan_contract tests.test_scan_retirement -v` — **35 aprobadas, 0 fallidas**. Incluye respuesta real aprobada, digest incorrecto, fuente inaccesible, guard de retiros y proyección del contrato. `node --check web/knowledge.js`, `python -B -m compileall -q rabanito` y `git diff --check` — aprobados.
+- La suite JS conserva regresiones de Neural Orbit, Hex Knowledge, Knowledge Tree, Galaxy e Inspector/Markdown. No se ejecutaron indexaciones reales; las pruebas Python usan fuentes y SQLite temporales. No se abrió ni modificó `data/rabanito.db`, su respaldo u Obsidian.
+- H2-R no requiere cambios adicionales del backend actual. Mantener la rama lista para incorporar N1 tras la publicación de Sol; no mezclar cambios de `main` durante esta fase.
+
 ## Sincronización final H1–H6 — 2026-10-22
 
 - Preflight confirmó `origin/main` en `0f5c12185fd4b4de07fe16ed3d008edce428f58e`, integración en `4f71ee3e5da98b3e28f3ace33a2aea710931b50f` y `origin/Frontend-Design` en `39b572f28dc6f60915d44bc8b6ad790f78d1c386`. Solo se hizo `fetch` antes de empezar; el worktree de integración estaba limpio. El checkout de `main` estaba limpio y el worktree de Frontend-Design conservó sus tres ediciones locales sin cambios.

@@ -122,14 +122,22 @@ El dashboard considera completa una ejecución únicamente cuando `status=ok`,
 `errors=0`, existe `finished_at`, la cobertura indica `complete=true` con todas
 las fuentes esperadas/completadas y sin fallidas, sin procesar o incompletas, y
 el guard informa estado `not_required` o `approved` sin retiros retenidos,
-alcance incompleto, identidades cambiadas ni documentos preservados de fuentes
-no configuradas. Un estado `approved` debe traer `approval_applied=true`. La UI
+alcance incompleto ni documentos preservados de fuentes no configuradas. Un
+estado `approved` debe traer `approval_applied=true`. Si el plan aprobado informa
+`changed_source_identities > 0`, la UI puede confirmar la ejecución solo cuando
+la aprobación está aplicada y los demás diagnósticos son completos; conserva el
+contador como advertencia visible de identidad. Sin esa aprobación aplicada, el
+cambio de identidad sigue pendiente de revisión. La aprobación no limpia avisos
+independientes de cobertura, retiros retenidos o fuentes no configuradas. La UI
 no crea ni envía aprobaciones y nunca recomienda un reintento con force.
 
 `status=partial`, errores, fuentes inaccesibles, cobertura incompleta, retiros
-retenidos, `review_required`/`approval_rejected`, campos faltantes o diagnósticos
-malformados se muestran como parcial, fallo, revisión humana requerida o estado
-no confirmado. Se presentan los contadores permitidos para cobertura y retiros;
+retenidos, `review_required`/`approval_rejected`, una aprobación no aplicada,
+campos faltantes o diagnósticos malformados se muestran como parcial, fallo,
+revisión humana requerida o estado no confirmado. `approval_rejected` se presenta
+como rechazo y no como éxito. Una aprobación aplicada se identifica claramente
+como tal, sin ocultar los contadores de identidad u otros avisos independientes.
+Se presentan los contadores permitidos para cobertura y retiros;
 los errores agregados de `source_summary` no se convierten en una explicación de
 permisos ni exponen raíces privadas. No inferir estos estados de `removed`,
 `skipped`, `errors` ni del código HTTP.

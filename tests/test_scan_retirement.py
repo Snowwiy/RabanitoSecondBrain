@@ -15,6 +15,7 @@ from rabanito.config import Settings
 from rabanito.db import Database
 from rabanito.indexer import index_all
 from rabanito import indexer
+from rabanito.search import project_scan_summary, stats
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -288,6 +289,22 @@ class ScanRetirementTests(unittest.TestCase):
         self.assertEqual(blocked['retirement_guard']['changed_source_identities'],1)
         approved=index_all(self.settings,approve_retirements=blocked['retirement_guard']['approval_digest'])
         self.assertEqual((approved['status'],approved['removed'],self.active()),('ok',1,0))
+        self.assertEqual(approved['errors'],0)
+        self.assertEqual(approved['retirement_guard']['status'],'approved')
+        self.assertTrue(approved['retirement_guard']['approval_applied'])
+        self.assertEqual(approved['retirement_guard']['withheld'],0)
+        self.assertEqual(approved['retirement_guard']['changed_source_identities'],1)
+        self.assertTrue(approved['scan_coverage']['complete'])
+        public=project_scan_summary(approved)
+        fixture=json.loads((ROOT/'tests/fixtures/scan-approved-identity-change.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(public),set(fixture['scan']), 'the frontend fixture must retain the complete public response shape')
+        self.assertEqual(public['retirement_guard']['status'],'approved')
+        self.assertTrue(public['retirement_guard']['approval_applied'])
+        self.assertEqual(public['retirement_guard']['changed_source_identities'],1)
+        self.assertNotIn('approval_digest',json.dumps(public))
+        confirmed=stats(self.settings)['last_complete_scan']
+        self.assertEqual(set(confirmed),set(fixture['last_complete_scan']))
+        self.assertEqual(confirmed['scan_id'],approved['scan_id'])
 
     def test_legacy_database_without_identity_baseline_still_blocks_mass_removal(self):
         self.seed(10)

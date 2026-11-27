@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(projectRoot, "web", "index.html"), "utf8");
+const h2rFixture = JSON.parse(fs.readFileSync(path.join(projectRoot, "tests", "fixtures", "scan-approved-identity-change.json"), "utf8"));
 const rootStyle = html.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
 const theme = Object.fromEntries([...rootStyle.matchAll(/--([a-z-]+)\s*:\s*(#[\da-f]{6})/gi)].map((match) => [match[1], match[2]]));
 function contrastRatio(first, second) {
@@ -385,14 +386,92 @@ test("index status requires verified coverage and a clear retirement guard", () 
   assert.doesNotMatch(runActionSource, /Índice actualizado:/);
 });
 
+test("H2-R legacy presentation accepts the same approved backend response as Neural Orbit and preserves independent warnings", () => {
+  const helpers = new Function("scanMetric", "scanDuration", `${scanHistorySource}; return {scanOutcome,scanIsComplete,scanStatusLabel,scanActionMessage,lastCompleteScanLabel};`)(String, String);
+  const approved = h2rFixture.scan;
+  assert.equal(helpers.scanIsComplete(approved), true);
+  assert.equal(helpers.scanOutcome(approved).reviewRequired, false);
+  assert.match(helpers.scanStatusLabel(approved), /^Completo confirmado$/);
+  const message = helpers.scanActionMessage(approved);
+  assert.match(message, /^Sincronización completa confirmada\./);
+  assert.match(message, /retiro aprobado y aplicado/);
+  assert.match(message, /1 identidad de fuente cambió/);
+  assert.doesNotMatch(message, /revisión manual requerida/);
+  assert.match(helpers.lastCompleteScanLabel(h2rFixture.last_complete_scan), /ejecución #23/);
+
+  const pending = structuredClone(approved);
+  pending.status = "partial"; pending.errors = 1;
+  pending.retirement_guard.status = "review_required";
+  pending.retirement_guard.approval_applied = false;
+  pending.retirement_guard.proposed = 1; pending.retirement_guard.withheld = 1;
+  assert.equal(helpers.scanIsComplete(pending), false);
+  assert.match(helpers.scanStatusLabel(pending), /retiros bloqueados/);
+  assert.match(helpers.scanActionMessage(pending), /pendientes de revisión humana/);
+
+  const rejectedDigest = structuredClone(pending);
+  rejectedDigest.retirement_guard.status = "approval_rejected";
+  assert.match(helpers.scanStatusLabel(rejectedDigest), /aprobación rechazada/);
+  assert.match(helpers.scanActionMessage(rejectedDigest), /aprobación fue rechazada/);
+
+  const inaccessibleSource = structuredClone(approved);
+  inaccessibleSource.status = "partial"; inaccessibleSource.errors = 1;
+  inaccessibleSource.scan_coverage.completed_sources = 2;
+  inaccessibleSource.scan_coverage.failed_sources = 1;
+  inaccessibleSource.scan_coverage.incomplete_sources = 1;
+  inaccessibleSource.scan_coverage.complete = false;
+  inaccessibleSource.retirement_guard.status = "not_required";
+  inaccessibleSource.retirement_guard.approval_applied = false;
+  inaccessibleSource.retirement_guard.changed_source_identities = 0;
+  inaccessibleSource.retirement_guard.scope_incomplete = true;
+  inaccessibleSource.source_summary.obsidian.errors = 1;
+  assert.equal(helpers.scanIsComplete(inaccessibleSource), false);
+  assert.match(helpers.scanActionMessage(inaccessibleSource), /1 fuente fallida/);
+  assert.match(helpers.scanActionMessage(inaccessibleSource), /Fuentes con error: obsidian \(1\)/);
+
+  const mixedSourcesWithAppliedApproval = structuredClone(approved);
+  mixedSourcesWithAppliedApproval.status = "partial"; mixedSourcesWithAppliedApproval.errors = 1;
+  mixedSourcesWithAppliedApproval.scan_coverage.completed_sources = 2;
+  mixedSourcesWithAppliedApproval.scan_coverage.failed_sources = 1;
+  mixedSourcesWithAppliedApproval.scan_coverage.incomplete_sources = 1;
+  mixedSourcesWithAppliedApproval.scan_coverage.complete = false;
+  mixedSourcesWithAppliedApproval.retirement_guard.scope_incomplete = true;
+  mixedSourcesWithAppliedApproval.source_summary.obsidian.errors = 1;
+  assert.equal(helpers.scanIsComplete(mixedSourcesWithAppliedApproval), false, "an applied withdrawal cannot override an independent source failure");
+  assert.match(helpers.scanActionMessage(mixedSourcesWithAppliedApproval), /retiro aprobado y aplicado/);
+  assert.match(helpers.scanActionMessage(mixedSourcesWithAppliedApproval), /1 identidad de fuente cambió/);
+  assert.match(helpers.scanActionMessage(mixedSourcesWithAppliedApproval), /Fuentes con error: obsidian \(1\)/);
+
+  const heldMassRetirement = structuredClone(pending);
+  heldMassRetirement.retirement_guard.proposed = 338;
+  heldMassRetirement.retirement_guard.withheld = 338;
+  assert.match(helpers.scanActionMessage(heldMassRetirement), /338 retiros retenidos/);
+
+  const appliedFlagMissing = structuredClone(approved);
+  appliedFlagMissing.retirement_guard.approval_applied = false;
+  assert.equal(helpers.scanIsComplete(appliedFlagMissing), false);
+  assert.equal(helpers.scanOutcome(appliedFlagMissing).reviewRequired, true);
+  assert.match(helpers.scanActionMessage(appliedFlagMissing), /aplicación no confirmada/);
+});
+
 test("HTTP 200 partial indexing response remains partial in the dashboard operation flow", async () => {
   const elements = new Map([["operationStatus", {textContent: ""}]]);
   const calls = [];
   const scanHelpers = new Function("scanMetric", "scanDuration", `${scanHistorySource}; return {scanActionMessage};`)(String, String);
+  const partialResponse = structuredClone(h2rFixture.scan);
+  partialResponse.status = "partial"; partialResponse.errors = 1;
+  partialResponse.scan_coverage.completed_sources = 2;
+  partialResponse.scan_coverage.failed_sources = 1;
+  partialResponse.scan_coverage.incomplete_sources = 1;
+  partialResponse.scan_coverage.complete = false;
+  partialResponse.retirement_guard.status = "not_required";
+  partialResponse.retirement_guard.approval_applied = false;
+  partialResponse.retirement_guard.changed_source_identities = 0;
+  partialResponse.retirement_guard.scope_incomplete = true;
+  partialResponse.source_summary.projects.errors = 1;
   const run = new Function("$", "fetch", "loadOptions", "loadStats", "loadGraph", "loadDecisions", "auditSummary", "renderAuditFindings", "scanActionMessage",
     `${runActionSource}; return runAction;`)(
     (id) => elements.get(id),
-    async () => ({ok: true, json: async () => ({status: "partial", errors: 1, added: 0, modified: 0, unchanged: 0, removed: 0, source_summary: {projects: {errors: 1}}, scan_coverage: {expected_sources: 2, attempted_sources: 2, completed_sources: 1, failed_sources: 1, unprocessed_sources: 0, incomplete_sources: 1, complete: false}, retirement_guard: {proposed: 0, withheld: 0, unconfigured_documents_preserved: 0, changed_source_identities: 0, status: "not_required", approval_applied: false, scope_incomplete: false}})}),
+    async () => ({ok: true, json: async () => structuredClone(partialResponse)}),
     async () => calls.push("options"), async () => calls.push("stats"), async () => calls.push("graph"), async () => calls.push("decisions"),
     () => "audit", () => {}, scanHelpers.scanActionMessage,
   );

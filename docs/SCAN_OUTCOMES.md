@@ -24,7 +24,7 @@ GET `/api/scans` on each available run and existing nested index summaries:
 | `proposed`, `withheld` | Withdrawal candidates / retained pending review |
 | `scope_incomplete` | An incomplete/unconfigured scope cannot be overridden |
 | `unconfigured_documents_preserved` | Indexed rows retained from an unconfigured origin |
-| `changed_source_identities` | Directory identity changes requiring attention |
+| `changed_source_identities` | Directory identity changes; retain this warning even after an accepted approval |
 | `approval_applied` | The exact plan was explicitly accepted, not browser authority |
 
 Only bounded counts, booleans and allowlisted states are projected. Private roots,
@@ -61,22 +61,31 @@ that no files changed since. Audit freshness is a separate read-only operation.
    synchronization success. A transport error is not a recorded scan outcome.
 2. `status=error`: show failure. `status=partial`: show partial/review, never green.
 3. `review_required`/`approval_rejected` or `withheld>0`: show retained withdrawals
-   and a review action/instruction. **Do not automatically approve or retry with
-   force.** There is no HTTP approval writer; reviewed approval remains CLI-only.
+   and a review action/instruction. Distinguish a rejected approval from pending
+   review. **Do not automatically approve or retry with force.** There is no HTTP
+   approval writer; reviewed approval remains CLI-only.
 4. `complete=false`, failed/unprocessed/incomplete counts or `scope_incomplete`:
    show incomplete coverage and retain the last confirmed full-scan timestamp.
 5. Only `status=ok`, verified complete diagnostics, zero errors and zero withheld
-   retirements qualifies as a full accepted run. Legacy `ok` without diagnostics
-   is historical/coverage unknown, not a newly confirmed synchronization.
+   retirements qualifies as a full accepted run. If `status=approved`, require
+   `approval_applied=true`. A positive `changed_source_identities` count remains
+   visible as a warning, but does not alone make an otherwise fully covered,
+   approved-and-applied run pending review. It cannot override incomplete scope,
+   inaccessible sources, retained withdrawals or unconfigured documents.
+   Legacy `ok` without diagnostics is historical/coverage unknown, not a newly
+   confirmed synchronization.
 6. `complete=true` together with a retirement review is valid: enumeration
    completed but withdrawals were blocked. The run is still `partial`.
 
 The integrated UI implements these rules in `web/knowledge.js` and the legacy
-status/history panel in `web/index.html`. Synthetic Node fixtures cover a
-complete scan, an HTTP 200 partial scan with an inaccessible source, a scan with
-338 withheld retirements, and a legacy `ok` row without diagnostics. The UI
-keeps the backend's `last_complete_scan` marker visible when a later attempt is
-partial or fails and never authorizes a withdrawal from the browser.
+status/history panel in `web/index.html`. Node fixtures cover the public response
+shape for an applied approval with a changed source identity, pending/rejected
+approval, inaccessible and mixed sources, HTTP 200 partial results, 338 withheld
+retirements and the last complete marker. Python regression tests derive the
+approved identity-change response from the real indexer with temporary sources
+and verify it against `project_scan_summary()`. The UI keeps the backend's
+`last_complete_scan` marker visible when a later attempt is partial or fails and
+never authorizes a withdrawal from the browser.
 
 No code/UI branch merge is implied by this document. Tests exercise real HTTP200
 partial responses, persisted history, unavailable/empty/unprocessed sources,

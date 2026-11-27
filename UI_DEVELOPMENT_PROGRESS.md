@@ -1,5 +1,13 @@
 # UI development progress
 
+## H2-R — aprobación de retiro aplicada (2026-11-27)
+
+- Corregidas las reglas en `web/knowledge.js` y `web/index.html`: una identidad de fuente cambiada ya no invalida por sí sola una aprobación que el backend confirma aplicada, con `withheld=0`.
+- El cambio de identidad sigue visible como advertencia. Cobertura incompleta, fuentes inaccesibles, retiros retenidos/rechazados, aprobación no aplicada, alcance incompleto y fuentes no configuradas siguen bloqueando el estado completo.
+- El fixture compartido de respuesta pública y las regresiones de ambas presentaciones cubren aprobación pendiente/aplicada/rechazada, fuente inaccesible y mezcla de fuentes, retiros retenidos, HTTP 200 parcial y marcador completo. Python verifica el caso aprobado con el indexador real en datos temporales.
+- Validación: **99 pruebas JavaScript** y **35 pruebas Python relacionadas** aprobadas; sintaxis Python/JavaScript y `git diff --check` aprobados. Sin indexaciones reales ni acceso a la DB operativa.
+- H2-R no requiere más cambios del backend actual. Esperar la publicación de N1 de Sol para la siguiente integración controlada.
+
 ## Sincronización final H1–H6 (2026-10-22)
 
 - Integración controlada de `origin/main` `0f5c12185fd4b4de07fe16ed3d008edce428f58e` sobre el checkpoint `4f71ee3e5da98b3e28f3ace33a2aea710931b50f`, exclusivamente en `G:\Hermes\Memoria\Rabanito-SecondBrain-Integration`.

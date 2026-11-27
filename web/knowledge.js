@@ -53,13 +53,18 @@ export function indexScanState(scan) {
     && coverage.failed_sources === 0 && coverage.unprocessed_sources === 0 && coverage.incomplete_sources === 0;
   const sourceSummaryHasErrors = isPlainRecord(scan?.source_summary)
     && Object.values(scan.source_summary).some(counts => isPlainRecord(counts) && isNonNegativeSafeCount(counts.errors) && counts.errors > 0);
+  const approvedAndApplied = guardKnown && guard.status === 'approved'
+    && guard.approval_applied && guard.withheld === 0;
+  const approvalNotApplied = guardKnown && guard.status === 'approved' && !approvedAndApplied;
+  const identityChangeNeedsReview = guardKnown && guard.changed_source_identities > 0 && !approvedAndApplied;
   const reviewRequired = guardKnown && (guard.status === 'review_required' || guard.status === 'approval_rejected'
-    || guard.withheld > 0 || guard.changed_source_identities > 0
+    || guard.withheld > 0 || identityChangeNeedsReview || approvalNotApplied
     || guard.unconfigured_documents_preserved > 0);
   const guardAllowsComplete = guardKnown && ['not_required', 'approved'].includes(guard.status)
-    && (guard.status !== 'approved' || guard.approval_applied)
+    && (guard.status !== 'approved' || approvedAndApplied)
     && guard.withheld === 0 && !guard.scope_incomplete
-    && guard.changed_source_identities === 0 && guard.unconfigured_documents_preserved === 0;
+    && (guard.changed_source_identities === 0 || approvedAndApplied)
+    && guard.unconfigured_documents_preserved === 0;
   const complete = status === 'ok' && errorsValid && scan.errors === 0
     && typeof scan.finished_at === 'string' && scan.finished_at.length > 0
     && coverageComplete && guardAllowsComplete && !sourceSummaryHasErrors;
@@ -76,19 +81,29 @@ export function indexScanState(scan) {
     if (guard.changed_source_identities > 0) details.push(scanCountPhrase(guard.changed_source_identities, 'identidad de fuente cambió', 'identidades de fuente cambiaron'));
     if (guard.unconfigured_documents_preserved > 0) details.push(scanCountPhrase(guard.unconfigured_documents_preserved, 'documento conservado de una fuente no configurada', 'documentos conservados de fuentes no configuradas'));
   } else details.push('estado de retiros no confirmado');
+  if (guardKnown) {
+    if (guard.status === 'approval_rejected') details.push('aprobación rechazada; los retiros no se aplicaron');
+    else if (guard.status === 'review_required') details.push(guard.withheld > 0
+      ? 'retiros bloqueados y pendientes de revisión humana' : 'revisión humana pendiente');
+    else if (guard.status === 'approved' && approvedAndApplied) details.push('retiro aprobado y aplicado');
+    else if (guard.status === 'approved') details.push('aprobación informada, pero aplicación no confirmada');
+  }
   if (errorsValid && scan.errors > 0 && !sourceSummaryHasErrors) details.push(`${scan.errors} errores`);
   if (sourceSummaryHasErrors && !details.some(item => item.includes('fuentes fallidas'))) details.push('errores de fuente');
   let label;
   if (complete) label = 'Completo confirmado';
   else if (status === 'running') label = 'En curso';
   else if (status === 'error' || status === 'failed') label = 'Falló';
+  else if (guardKnown && guard.status === 'approval_rejected') label = 'Parcial · aprobación rechazada';
+  else if (guardKnown && guard.status === 'review_required' && guard.withheld > 0) label = 'Parcial · retiros bloqueados · revisión manual requerida';
   else if (reviewRequired) label = 'Parcial · revisión manual requerida';
   else if (coverageKnown && !coverageComplete) label = 'Parcial · cobertura incompleta';
   else if (status === 'partial' || errorsValid && scan.errors > 0) label = 'Parcial · revisar fuentes';
   else if (status === 'ok' && (!coverageKnown || !guardKnown)) label = 'No confirmado · faltan diagnósticos';
   else if (status === 'ok') label = 'No confirmado · resultado incompleto';
   else label = 'Estado desconocido';
-  return {status, complete, coverageKnown, guardKnown, reviewRequired, label, details};
+  return {status, complete, coverageKnown, guardKnown, reviewRequired, approvedAndApplied,
+    approvalRejected: guardKnown && guard.status === 'approval_rejected', label, details};
 }
 
 export function indexScanMessage(scan) {
@@ -97,7 +112,8 @@ export function indexScanMessage(scan) {
   const counts = `+${scanCountText(scan.added)} añadidos · ~${scanCountText(scan.modified)} modificados · =${scanCountText(scan.unchanged)} sin cambios · ${scanCountText(scan.removed)} retiros reportados · ${scanCountText(scan.errors)} errores`;
   const sentence = outcome.complete ? 'Sincronización completa confirmada.'
     : outcome.status === 'error' || outcome.status === 'failed' ? 'La indexación falló.'
-      : outcome.reviewRequired ? 'La indexación requiere revisión humana; no se aprobaron retiros automáticamente.'
+      : outcome.approvalRejected ? 'La aprobación fue rechazada; los retiros no se aplicaron.'
+        : outcome.reviewRequired ? 'La indexación requiere revisión humana; no se aprobaron retiros automáticamente.'
         : outcome.status === 'partial' ? 'La indexación quedó parcial.'
           : 'La sincronización no está confirmada como completa.';
   const details = outcome.details.length ? ` ${outcome.details.join('; ')}.` : '';
