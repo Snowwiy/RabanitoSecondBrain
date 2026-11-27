@@ -5,6 +5,11 @@ worktree, recover an operational index or change source permissions.
 
 ## H1 — one source-file policy
 
+N1 adds an explicit metadata-first SQL barrier before H1's native validation.
+Revoked roots, projects and filename/directory policies must produce zero native
+source opens, not merely empty HTTP results. See [SECURITY_N1.md](SECURITY_N1.md)
+for instrumented tests and the remaining authorized-source I/O cost (N2).
+
 `source_files.py` is the shared read-only implementation used by ingestion,
 incremental reads, retrieval predicates and the Markdown reader. It requires:
 

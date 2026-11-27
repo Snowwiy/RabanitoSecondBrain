@@ -1,5 +1,14 @@
 # UI next session checkpoint
 
+## Integración N1 + H2-R publicada — 2026-11-27
+
+- Worktree exclusivo: G:\Hermes\Memoria\Rabanito-SecondBrain-Integration, rama integration/rabanito-3.0. N1 integrado desde origin/main aa0171e0fd7d5eea499d84c9f436d649424da5bb; H2-R parte de 1f9e3bd295b5f7c2b4f139d66a6580cb4c3d3e72.
+- Se resolvió manualmente el único conflicto, rabanito/knowledge_graph/query.py: el proof persistido solo acelera la consulta después de que N1 confirma por SQL metadata-first que las fuentes activas siguen visibles. H1–H6 se conservan.
+- Validación final: Python 1,123 ejecutadas, 1,121 aprobadas, 2 omitidas (symlink nativo no disponible; ningún Python 3.11–3.14 disponible/listado); JavaScript 100/100; regresión N1/H1/H2-R 163 ejecutadas, 162 aprobadas, 1 omitida. Los tests corrieron con fixtures/SQLite temporal; no index real.
+- Se comprobó directamente renderTree() con entidades y relaciones sintéticas además de las regresiones de Orbit, Hex, Galaxy, Inspector, búsqueda, paginación y H2-R. Esta fase no hizo navegador visual ni lector de pantalla; no presentar la prueba DOM como captura visual.
+- N1, H2-R, la suite Python y la suite JS están listas para auditoría independiente de Astra. N2 y mediciones reales de FPS/heap, navegador y Narrator permanecen como limitaciones; no iniciar otro ciclo de desarrollo antes de esa auditoría.
+- La DB data/rabanito.db, respaldo, Obsidian y proyectos originales no se abrieron ni modificaron. El worktree de main y los cambios locales preexistentes de Frontend-Design permanecen intactos.
+
 ## H2-R corregido — 2026-11-27
 
 - Worktree autorizado: `G:\Hermes\Memoria\Rabanito-SecondBrain-Integration`, rama `integration/rabanito-3.0`; antes de esta fase estaba limpio en `ae4e8ffb698b97b5bcf72f58bcd0e4ee69c0e08f`.

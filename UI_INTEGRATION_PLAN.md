@@ -1,5 +1,14 @@
 # UI integration plan
 
+## Cierre de seguridad N1 + H2-R (2026-11-27)
+
+- Se verificaron/fetcharon los refs: origin/main con N1 aa0171e0fd7d5eea499d84c9f436d649424da5bb, integración en 1f9e3bd295b5f7c2b4f139d66a6580cb4c3d3e72 antes del merge y origin/Frontend-Design 39b572f28dc6f60915d44bc8b6ad790f78d1c386.
+- N1 se integró únicamente en el worktree G:\Hermes\Memoria\Rabanito-SecondBrain-Integration. Un conflicto, rabanito/knowledge_graph/query.py, se resolvió combinando el fast proof de H1 con la validación de visibilidad metadata-first de N1 en cada fuente activa. No hubo conflictos adicionales.
+- H1–H6 y H2-R quedan preservados. Las pruebas N1 verifican cero aperturas/lecturas/bytes nativos para documentos revocados; las dos funciones de presentación H2-R aceptan el retiro aprobado y aplicado sin borrar avisos independientes.
+- Suites completas: 1,123 Python (1,121 aprobadas, 2 omitidas), 100 JavaScript aprobadas. La comprobación enfocada N1/H1/H2-R tuvo 163 pruebas, 162 aprobadas, 1 omitida. Detalle y limitaciones en UI_TEST_RESULTS.md.
+- renderTree() real se ejecutó contra nodos/aristas sintéticos y confirmó disclosures y acciones de selección. La regresión de las cuatro vistas y el Inspector pasa; esta fase no hizo QA visual de navegador ni Narrator.
+- No se abrió/modificó la base afectada, respaldo, Obsidian o fuentes originales. Los checks de los worktrees principales y de Frontend-Design se documentan antes de publicar. Siguiente actividad: auditoría independiente de Astra; no hacer merge a main.
+
 ## H1–H6 backend/frontend synchronization (2026-10-22)
 
 - Starting refs were verified after `git fetch origin`: `origin/main` at

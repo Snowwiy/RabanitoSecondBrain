@@ -4,6 +4,12 @@ Una consulta fría verifica esquemas, permisos, huellas de todas las familias e
 inputs ausentes/obsoletos dentro de una transacción SQLite de solo lectura. El
 filtro visual solicitado no reduce el ámbito de esa validación global.
 
+N1 exige autorizar desde metadatos antes de validar archivos: el ámbito global
+solo abre fuentes actualmente autorizadas. `CASE` protege tanto la firma de
+filesystem como los descriptores, incluidos vecinos, filtros y caché caliente.
+Véase [SECURITY_N1.md](SECURITY_N1.md) para la reproducción instrumentada, la
+revocación de fichas derivadas y las métricas del coste global pendiente N2.
+
 Si no hay inputs ausentes, modificados u obsoletos, todos los `kg_inputs` activos
 ya coinciden con la unión de fuentes `U` en ese snapshot. Las selecciones de
 nodos y vecinos pueden reutilizar esa equivalencia sin volver a calcular `U`.

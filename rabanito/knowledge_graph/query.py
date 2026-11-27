@@ -16,9 +16,8 @@ from ..coding_memory import _verified_records
 from ..config import SETTINGS_WRITE_LOCK, Settings
 from ..db import Database
 from ..utils import path_key
-from ..source_files import file_visibility_sql
 from .projection import stamp
-from .store import check_source_schemas, configure, descriptors, encode, epoch_proof, fingerprint, own_outputs, schema, source_version, state
+from .store import check_source_schemas, configure, descriptors, document_visibility_sql, encode, epoch_proof, fingerprint, own_outputs, schema, source_version, state
 from .attack import KINDS as ATTACK_KINDS
 
 
@@ -135,9 +134,10 @@ def _context(db, settings, project, options, mode, anchor=None):
     current_source_version = source_version(db, settings)
     watched = epoch_proof(db)
     # SQLite epochs cannot prove current filesystem permissions or link counts.
-    # Revalidate every indexed source before considering either clean proof.
+    # Revalidate active rows through N1 metadata-first visibility SQL: revoked
+    # roots short-circuit before native reads, even with a warm proof cache.
     filesystem_scope = tuple(tuple(row) for row in db.query(
-        "SELECT document_id," + file_visibility_sql('d') + " FROM documents d WHERE status='active' ORDER BY document_id"))
+        "SELECT document_id," + document_visibility_sql('d') + " FROM documents d WHERE status='active' ORDER BY document_id"))
     proof_key = fingerprint(str(settings.database_path.resolve()), watched, generation, source_stamp, sorted(projects), filesystem_scope)
     # Keep the persisted projection shortcut only after live file identity and
     # authorization checks; a database epoch alone cannot establish either.

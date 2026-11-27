@@ -582,3 +582,56 @@ test('graph summary distinguishes matching entities and loaded relations from fi
   assert.match(source, /entidades encontradas · \$\{safeCount\(state\.graph\.edges\.length\)\} relaciones cargadas/);
   assert.doesNotMatch(source, /state\.graph\.edges\.length\)\} relaciones visibles/);
 });
+
+test('Knowledge Tree renders native hierarchy and selects real graph entities and relations', () => {
+  const element = tag => ({
+    tag, children: [], listeners: {}, attributes: {},
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = [...items]; },
+    addEventListener(type, callback) { this.listeners[type] = callback; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+  });
+  const target = element('div');
+  const inspected = [];
+  const state = {graph: {
+    typed: true,
+    nodes: [
+      {id: 'document:1', title: 'Source note', entity_kind: 'document', category: 'research', source_kind: 'obsidian'},
+      {id: 'dependency:2', title: 'Package', entity_kind: 'dependency', category: 'engineering', source_kind: 'inventory'},
+    ],
+    edges: [
+      {source: 'document:1', target: 'dependency:2', kind: 'explicit', relation_type: 'depends_on'},
+      {source: 'document:1', target: 'missing:3', kind: 'inferred', relation_type: 'unavailable'},
+    ],
+  }};
+  const make = (tag, text = '', className = '') => Object.assign(element(tag), {textContent: text, className});
+  const start = source.indexOf('  function renderTree() {');
+  const end = source.indexOf('\n  function renderInspectorEmpty()', start);
+  assert.ok(start >= 0 && end > start, 'production renderTree implementation is available');
+  const renderTree = new Function('state', 'byId', 'groupCommandNodes', 'entityKindLabel', 'make', 'inspect',
+    source.slice(start, end) + '; return renderTree;')(
+      state, id => id === 'ncPanelTree' ? target : null, ui.groupCommandNodes, ui.entityKindLabel, make,
+      id => inspected.push(id),
+    );
+
+  renderTree();
+  assert.equal(target.children.length, 2, 'tree includes its provenance note and hierarchy');
+  assert.match(target.children[0].textContent, /tipo publicado/);
+  const root = target.children[1];
+  assert.equal(root.tag, 'ul');
+  const flatten = node => [node, ...node.children.flatMap(flatten)];
+  const elements = flatten(root);
+  assert.equal(elements.filter(node => node.tag === 'details').length, 3, 'entity and relation groups use native disclosures');
+  assert.equal(elements.filter(node => node.tag === 'summary').length, 3);
+  const sourceButton = elements.find(node => node.tag === 'button' && node.children.some(child => child.textContent === 'Source note'));
+  assert.ok(sourceButton, 'tree exposes the source note as a semantic button');
+  assert.equal(sourceButton.type, 'button');
+  sourceButton.listeners.click();
+  assert.deepEqual(inspected, ['document:1']);
+  const relationButton = elements.find(node => node.tag === 'button' && /depends_on/.test(node.textContent));
+  assert.ok(relationButton, 'tree exposes the real relation as a selectable item');
+  relationButton.listeners.click();
+  assert.deepEqual(inspected, ['document:1', 'document:1']);
+  assert.doesNotMatch(elements.filter(node => node.tag === 'button').map(node => node.textContent).join(' '), /unavailable/,
+    'relations with nodes outside the loaded graph are omitted');
+});

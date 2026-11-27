@@ -1,5 +1,14 @@
 # UI development progress
 
+## Integración final N1 + H2-R (2026-11-27)
+
+- Integrada la barrera N1 desde origin/main aa0171e0fd7d5eea499d84c9f436d649424da5bb en integration/rabanito-3.0; H2-R se conserva desde 1f9e3bd295b5f7c2b4f139d66a6580cb4c3d3e72.
+- Conflicto único en rabanito/knowledge_graph/query.py, resuelto manteniendo el atajo persistido de H1 solo tras una revalidación metadata-first de fuentes activas. No se reemplazó el archivo entero.
+- H1–H6 quedan preservados; N1 evita lecturas nativas antes de confirmar visibilidad actual. H2-R interpreta correctamente approved + approval_applied=true + withheld=0 y conserva advertencias independientes.
+- Suite: 1,123 Python: 1,121 aprobadas, 2 omitidas, 0 fallidas; 100 JavaScript aprobadas, 0 fallidas; 163 regresiones enfocadas: 162 aprobadas, 1 omitida. Motivos de skips y comandos en UI_TEST_RESULTS.md.
+- Añadida regresión funcional de renderTree() real con grafo sintético; no se añadió una nueva vista ni se usó un servidor conectado al índice operativo.
+- No hubo indexación ni acceso a Obsidian, proyectos originales, data/rabanito.db o respaldo. El siguiente paso es la auditoría independiente de Astra. Sigue pendiente medir N2/renderizado browser-side y certificación con Narrator.
+
 ## H2-R — aprobación de retiro aplicada (2026-11-27)
 
 - Corregidas las reglas en `web/knowledge.js` y `web/index.html`: una identidad de fuente cambiada ya no invalida por sí sola una aprobación que el backend confirma aplicada, con `withheld=0`.

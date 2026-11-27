@@ -1,5 +1,17 @@
 # UI test results
 
+## Integración final N1 + H2-R — 2026-11-27
+
+- Preflight en el worktree aislado integration/rabanito-3.0: origin/main aa0171e0fd7d5eea499d84c9f436d649424da5bb (N1), integración antes del merge 1f9e3bd295b5f7c2b4f139d66a6580cb4c3d3e72; origin/Frontend-Design 39b572f28dc6f60915d44bc8b6ad790f78d1c386. Se hizo fetch antes de integrar. Los worktrees de main y Frontend-Design no se modificaron.
+- El merge controlado resolvió un conflicto en rabanito/knowledge_graph/query.py: se conservó la prueba rápida de proyección persistida de H1, pero toda fuente activa se vuelve a validar con la barrera SQL metadata-first N1 antes de cualquier lectura nativa. Ningún archivo completo se sustituyó por ours/theirs.
+- H1–H6 permanecen; N1 impide abrir/leer bytes nativos de documentos revocados por raíces/permisos; H2-R conserva aprobación aplicada sin confundir changed_source_identities con un bloqueo, y mantiene advertencias de seguridad independientes.
+- Python relacionado N1/H1/H2-R: **163 ejecutadas, 162 aprobadas, 1 omitida, 0 fallidas**. Omitida: creación de symlink nativo no disponible en este sistema.
+- Suite Python completa: **1,123 ejecutadas, 1,121 aprobadas, 2 omitidas, 0 fallidas**. Las omisiones son el test de symlink nativo no disponible y la prueba de runtime compatible omitida porque este entorno no tiene Python 3.11–3.14 activo ni listado por py -0p.
+- Suite JavaScript completa después de añadir cobertura directa de la implementación renderTree(): **100 aprobadas, 0 fallidas, 0 omitidas**. La regresión nueva verifica jerarquía/disclosures nativos, selección de entidad y relación cargadas y omisión de relaciones cuyo destino no está disponible. Orbit, Hex, Galaxy, Inspector Markdown, paginación y estados H2-R siguen cubiertos.
+- node --check web/knowledge.js, node --check tests/test_neural_command_center.mjs, git diff --cached --check y git diff --check — aprobados. La prueba de renderTree usa DOM sintético; no se abrió el dashboard contra la DB operativa ni se afirma QA visual de navegador para esta fase.
+- El análisis de llamadas de prueba confirmó settings/SQLite temporales en tests/.test-temp; no hay prueba que abra data/rabanito.db. No se ejecutaron indexaciones reales y no se tocaron Obsidian, proyectos originales, la DB afectada ni su respaldo.
+- Riesgos restantes: N2 (coste de validación global de fuentes en grafos grandes) sigue como limitación medida/documentada por N1; esta fase no midió rendimiento de navegador ni hizo certificación con lector de pantalla. Pendiente auditoría independiente de Astra.
+
 ## Corrección H2-R — 2026-11-27
 
 - Se corrigieron las dos presentaciones de indexación. `changed_source_identities > 0` sigue visible como advertencia, pero deja de marcar como pendiente un retiro cuyo guard informa `approved`, `approval_applied=true` y `withheld=0`. La ejecución solo se confirma completa si también pasan cobertura, errores, alcance y fuentes configuradas.

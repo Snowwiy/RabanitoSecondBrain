@@ -15,6 +15,26 @@ límites se evalúan antes de entregar datos o citas. Las consultas del grafo no
 sincronizan fuentes; la sincronización del índice y de proyecciones derivadas
 conserva sus controles explícitos.
 
+## Barrera de lectura del Knowledge Graph — N1 (2026-11-27)
+
+Las proyecciones persistidas no autorizan por sí solas el acceso a documentos.
+Antes de reutilizar un proof rápido, la consulta revalida cada documento activo
+con el predicado metadata-first de document_visibility_sql: raíz configurada,
+estado, tipo de fuente y metadatos de visibilidad se comprueban antes de invocar
+lecturas nativas del filesystem. Un documento revocado por raíz/permisos debe
+producir cero aperturas, lecturas y bytes nativos, incluso con proof de
+proyección cálido. La comprobación usa rutas/metadata y no lee contenido para
+decidir autorización. Los tests N1 instrumentan aperturas/lecturas sobre
+fixtures temporales; no consultan la DB operativa.
+
+La optimización persistida de H1 se conserva solo cuando esta verificación viva
+de fuentes activas pasa. Si la visibilidad no está vigente, no se reutiliza el
+proof como autorización; la consulta vuelve a la ruta de verificación normal.
+La aprobación de retiros aplicada por H2-R es independiente: identidad de
+fuente cambiada no equivale a bloqueo si el backend confirma aplicación y cero
+retiros retenidos, aunque cualquier advertencia de cobertura o seguridad ajena
+sigue visible.
+
 ## POST /api/doc/content
 
 Petición JSON exacta, sin campos adicionales ni duplicados:

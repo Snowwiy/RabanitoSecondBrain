@@ -190,24 +190,40 @@ def file_visible(root, relative, absolute, key, content_hash=None, size=None, mt
         return 0
 
 
+def metadata_visibility_sql(alias='d'):
+    """Pure current authority/policy checks; never stat, resolve or open sources."""
+    return (f"(rabanito_project_visible({alias}.source_kind,{alias}.project_name,"
+            f"{alias}.project_root_path,{alias}.source_root)=1 "
+            f"AND rabanito_document_eligible({alias}.source_kind,{alias}.relative_path)=1)")
+
+
 def derived_visibility_sql(alias="d"):
     # Generated project profiles quote source documentation. A regular generated
     # output is not authority to launder a now-forbidden upstream document.
-    inputs = ("NOT EXISTS (SELECT 1 FROM documents _file_inputs WHERE _file_inputs.source_kind='projects' "
-              "AND _file_inputs.status IN ('active','skipped') "
+    # CASE is lazy in SQLite; AND/OR are not an authorization ordering barrier.
+    # An excluded upstream invalidates the profile WITHOUT opening that input.
+    inputs = ("NOT EXISTS (SELECT 1 FROM documents _file_inputs WHERE CASE WHEN "
+              "_file_inputs.source_kind='projects' AND _file_inputs.status IN ('active','skipped') "
               f"AND rabanito_same_root(_file_inputs.project_root_path,{alias}.project_root_path)=1 "
-              "AND (rabanito_document_eligible(_file_inputs.source_kind,_file_inputs.relative_path)=0 "
-              f"OR NOT ({direct_visibility_sql('_file_inputs')})))")
-    return (f"({alias}.source_kind<>'internal' OR {alias}.project_root_path IS NULL "
-            f"OR lower({alias}.relative_path) NOT LIKE 'projects/%/project_memory.md' OR {inputs})")
+              f"THEN NOT ({direct_visibility_sql('_file_inputs')}) ELSE 0 END)")
+    return (f"(CASE WHEN {metadata_visibility_sql(alias)} THEN CASE WHEN "
+            f"{alias}.source_kind='internal' AND {alias}.project_root_path IS NOT NULL "
+            f"AND lower({alias}.relative_path) LIKE 'projects/%/project_memory.md' "
+            f"THEN {inputs} ELSE 1 END ELSE 0 END=1)")
 
 
 def file_visibility_sql(alias="d"):
     direct = direct_visibility_sql(alias)
-    return f"({direct} AND {derived_visibility_sql(alias)})"
+    # A derived output loses authority as soon as an input is excluded. Check
+    # that first, before opening even the generated output containing its text.
+    return f"(CASE WHEN {derived_visibility_sql(alias)} THEN {direct} ELSE 0 END=1)"
 
 
 def direct_visibility_sql(alias='d'):
-    return (f"rabanito_file_visible({alias}.source_root,{alias}.relative_path,{alias}.absolute_path,"
+    return (f"(CASE WHEN {metadata_visibility_sql(alias)} "
+            f"AND {alias}.status IN ('active','skipped') THEN "
+            f"CASE WHEN rabanito_project_path_safe({alias}.project_root_path)=1 THEN "
+            f"rabanito_file_visible({alias}.source_root,{alias}.relative_path,{alias}.absolute_path,"
             f"{alias}.path_key,{alias}.content_hash,{alias}.size_bytes,{alias}.mtime_ns,"
-            f"(SELECT substr(value,1,2049) FROM meta WHERE key='document_file_identity:'||{alias}.document_id))=1")
+            f"(SELECT substr(value,1,2049) FROM meta WHERE key='document_file_identity:'||{alias}.document_id)) "
+            "ELSE 0 END ELSE 0 END=1)")

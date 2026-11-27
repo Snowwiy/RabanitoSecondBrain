@@ -34,6 +34,20 @@ def path_key(path: Path | str) -> str:
     return os.path.normcase(os.path.normpath(str(Path(path))))
 
 
+def lexical_relative(path: Path, root: Path) -> str | None:
+    """Metadata-only scope test, NOT proof of safe filesystem containment.
+
+    Authorization must not resolve a revoked path. Authorized files still need
+    the native reparse, handle identity and hardlink checks before being read.
+    """
+    if not path.is_absolute() or not root.is_absolute():
+        return None
+    try:
+        return Path(path_key(path)).relative_to(Path(path_key(root))).as_posix()
+    except ValueError:
+        return None
+
+
 def contains_reparse_component(path: Path | str) -> bool:
     """Fail closed when a path component is a reparse point or cannot be inspected."""
     raw_path = Path(path)
