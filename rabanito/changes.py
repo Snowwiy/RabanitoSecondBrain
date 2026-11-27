@@ -7,7 +7,7 @@ from typing import Any
 
 from .config import SETTINGS_WRITE_LOCK, Settings
 from .db import Database
-from .utils import path_key, safe_relative
+from .utils import path_key, lexical_relative, safe_relative
 from .visibility import project_visibility_sql, register_project_visibility
 from .source_files import file_visibility_sql
 
@@ -21,8 +21,9 @@ def resolve_active_project_root(settings: Settings, identifier: str) -> str:
         rows = db.query("SELECT name,root_path FROM projects WHERE status='active' ORDER BY name,root_path")
     active = [
         row for row in rows
-        if safe_relative(Path(str(row["root_path"])), settings.projects_root) is not None
-        and not settings.is_project_excluded(Path(str(row["root_path"])))
+        if not settings.is_project_excluded(Path(str(row["root_path"])))
+        and lexical_relative(Path(str(row["root_path"])), settings.projects_root) is not None
+        and safe_relative(Path(str(row["root_path"])), settings.projects_root) is not None
     ]
     if Path(value).is_absolute():
         matches = [row for row in active if path_key(row["root_path"]) == path_key(value)]
@@ -53,8 +54,9 @@ def recent_document_changes(
         active_project_keys: set[str] = set()
         for project in db.query("SELECT root_path FROM projects WHERE status='active'"):
             root = Path(str(project["root_path"] or ""))
-            if (safe_relative(root, settings.projects_root) is not None
-                    and not settings.is_project_excluded(root)):
+            if (not settings.is_project_excluded(root)
+                    and lexical_relative(root, settings.projects_root) is not None
+                    and safe_relative(root, settings.projects_root) is not None):
                 active_project_keys.add(path_key(root))
         db.connection.create_function(
             "rabanito_active_project", 1,

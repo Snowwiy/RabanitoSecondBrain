@@ -6,8 +6,8 @@ from pathlib import Path
 from .config import SETTINGS_WRITE_LOCK, Settings
 from .db import Database
 from .source_policy import document_eligibility
-from .source_files import file_visible, file_visibility_sql, derived_visibility_sql
-from .utils import path_key, safe_relative
+from .source_files import file_visible, file_visibility_sql, derived_visibility_sql, metadata_visibility_sql
+from .utils import path_key, lexical_relative, safe_relative, contains_reparse_component
 
 
 def register_project_visibility(db: Database, settings: Settings) -> None:
@@ -50,7 +50,7 @@ def register_project_visibility(db: Database, settings: Settings) -> None:
             root = Path(root_value)
             key = path_key(root)
             if key not in root_visibility:
-                relative_root = safe_relative(root, settings.projects_root)
+                relative_root = lexical_relative(root, settings.projects_root)
                 root_visibility[key] = (
                     relative_root not in (None, ".", "")
                     and key not in excluded_paths and root.name.casefold() not in excluded_names
@@ -82,6 +82,15 @@ def register_project_visibility(db: Database, settings: Settings) -> None:
             return 0
         return visible(kind, name, project_root)
 
+    def project_path_safe(value):
+        # Run ONLY after the metadata gate. Keep native containment checks for
+        # project-associated internal memory as well as project-source files.
+        if not value:
+            return 1
+        root = Path(str(value))
+        return int(safe_relative(root, settings.projects_root) not in (None, '.', '')
+                   and not contains_reparse_component(root))
+
     db.connection.create_function("rabanito_project_visible", 3, visible)
     db.connection.create_function("rabanito_project_visible", 4, document_visible)
     db.connection.create_function('rabanito_document_eligible', 2, document_eligibility(settings), deterministic=True)
@@ -89,16 +98,18 @@ def register_project_visibility(db: Database, settings: Settings) -> None:
     # without any SQLite update, even on an already-open connection.
     db.connection.create_function('rabanito_file_visible', 4, file_visible)
     db.connection.create_function('rabanito_file_visible', 8, file_visible)
+    db.connection.create_function('rabanito_project_path_safe', 1, project_path_safe)
     db.connection.create_function('rabanito_same_root', 2,
                                   lambda a,b: int(bool(a and b) and path_key(a)==path_key(b)), deterministic=True)
 
 
 def project_visibility_sql(alias: str = "d", *, live_file: bool = True, include_derived: bool = True) -> str:
     """SQL predicate for an internally named document-table alias."""
-    return (
-        f"(rabanito_project_visible({alias}.source_kind,{alias}.project_name,"
-        f"{alias}.project_root_path,{alias}.source_root)=1 "
-        f"AND rabanito_document_eligible({alias}.source_kind,{alias}.relative_path)=1 "
-        + (f"AND {file_visibility_sql(alias)})" if live_file else
-           f"AND {derived_visibility_sql(alias)})" if include_derived else ")")
-    )
+    metadata = metadata_visibility_sql(alias)
+    if live_file:
+        return file_visibility_sql(alias)
+    if not live_file and not include_derived:
+        return metadata
+    validation = derived_visibility_sql(alias)
+    return (f"(CASE WHEN {metadata} THEN CASE WHEN rabanito_project_path_safe({alias}.project_root_path)=1 "
+            f"THEN {validation} ELSE 0 END ELSE 0 END=1)")

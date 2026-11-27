@@ -16,9 +16,8 @@ from ..coding_memory import _verified_records
 from ..config import SETTINGS_WRITE_LOCK, Settings
 from ..db import Database
 from ..utils import path_key
-from ..source_files import file_visibility_sql
 from .projection import stamp
-from .store import check_source_schemas, configure, descriptors, encode, epoch_proof, fingerprint, own_outputs, schema, source_version, state
+from .store import check_source_schemas, configure, descriptors, document_visibility_sql, encode, epoch_proof, fingerprint, own_outputs, schema, source_version, state
 from .attack import KINDS as ATTACK_KINDS
 
 
@@ -135,9 +134,11 @@ def _context(db, settings, project, options, mode, anchor=None):
     source_stamp = source_version(db, settings, include_file=True)
     watched = epoch_proof(db)
     # SQLite epochs cannot prove current filesystem permissions or link counts.
-    # Revalidate every source before considering a clean projection proof.
+    # Revalidate authorized sources before considering a clean projection proof.
+    # Revoked metadata contributes 0 without any native source access, even when
+    # the proof cache is warm or the request asks only for counts/public nodes.
     filesystem_scope = tuple(tuple(row) for row in db.query(
-        "SELECT document_id," + file_visibility_sql('d') + " FROM documents d WHERE status='active' ORDER BY document_id"))
+        "SELECT document_id," + document_visibility_sql('d') + " FROM documents d WHERE status='active' ORDER BY document_id"))
     proof_key = fingerprint(str(settings.database_path.resolve()), watched, generation, source_stamp, sorted(projects), filesystem_scope)
     with _PROOF_LOCK:
         fast = watched is not None and proof_key in _CLEAN_PROOFS

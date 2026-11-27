@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..config import Settings
 from ..db import Database
-from ..utils import contains_reparse_component, iso_now, path_key, safe_relative
+from ..utils import contains_reparse_component, iso_now, path_key, safe_relative, lexical_relative
 from ..indexer import DEFAULT_EXCLUDED_DIRS, _excluded_directory, _excluded_name
 from ..source_policy import document_eligibility
 from ..source_files import file_visibility_sql
@@ -182,7 +182,7 @@ def configure(db: Database, settings: Settings) -> dict[int, dict]:
     for row in db.query("SELECT project_id,name,root_path,status FROM projects"):
         root = Path(row["root_path"])
         if (row["status"] == "active" and not settings.is_project_excluded(root)
-                and safe_relative(root, settings.projects_root) not in {None, "", "."}
+                and lexical_relative(root, settings.projects_root) not in {None, "", "."}
                 and not contains_reparse_component(root) and root.is_dir()):
             projects[row["project_id"]] = dict(row)
     by_root = {path_key(p["root_path"]): pid for pid, p in projects.items()}
@@ -221,10 +221,18 @@ def configure(db: Database, settings: Settings) -> dict[int, dict]:
     return projects
 
 
+def document_visibility_sql(alias='d') -> str:
+    """Graph-specific metadata scope MUST precede all native file validation."""
+    return (f"(CASE WHEN {alias}.status='active' "
+            f"AND kg_dvisible({alias}.source_kind,{alias}.source_root,{alias}.project_root_path,{alias}.project_name)=1 "
+            f"AND kg_document_path_visible({alias}.source_kind,{alias}.relative_path)=1 "
+            f"THEN {file_visibility_sql(alias)} ELSE 0 END=1)")
+
+
 def descriptors(db: Database) -> str:
     """Metadata fingerprints only; normalized bodies are loaded per changed input."""
     tables = {r[0] for r in db.query("SELECT name FROM sqlite_master WHERE type='table'")}
-    docs = "SELECT * FROM documents WHERE status='active' AND kg_dvisible(source_kind,source_root,project_root_path,project_name)=1 AND kg_document_path_visible(source_kind,relative_path)=1 AND " + file_visibility_sql('documents')
+    docs = "SELECT * FROM documents WHERE " + document_visibility_sql('documents')
     # Reviewed evidence resolves indexed paths to document IDs. A path-map
     # change can affect that relationship even if the memory text is unchanged.
     document_map = "(SELECT fp FROM M)"
